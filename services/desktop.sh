@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nimbus Desktop: Xvfb + fluxbox + x11vnc + noVNC (+ Chrome with CDP on :9222) from the gateway image.
+# Nimbus Desktop: Xvfb + Fluxbox desktop + PCManFM desktop/icons + x11vnc + noVNC (+ Chrome CDP).
 # The unpacked gateway image's supervisor only runs the gateway, so the desktop the docker compose stack
 # provides is started here. noVNC listens on 127.0.0.1:6080 only; proxy/server.js publishes it on :3000
 # under /desktop/ (and /websockify), so one public URL serves the dashboard and the desktop.
@@ -23,6 +23,8 @@ exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.
     Xvfb :1 -screen 0 ${NIMBUS_DESKTOP_SIZE:-1440x900x24} -nolisten tcp &
     for i in $(seq 1 40); do xset -display :1 q >/dev/null 2>&1 && break; sleep 0.5; done
     fluxbox >/dev/null 2>&1 &
+    # Show desktop icons and provide a visible file-manager desktop surface.
+    pcmanfm --desktop >/dev/null 2>&1 &
     x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
     # Chrome for browser-mcp (it attaches to the DevTools endpoint on :9222).
     #   NIMBUS_DESKTOP_BROWSER=1 (default) on demand: services/lazy-chrome.py owns :9222, starts Chrome on the
