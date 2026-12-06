@@ -23,8 +23,10 @@ exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.
     Xvfb :1 -screen 0 ${NIMBUS_DESKTOP_SIZE:-1440x900x24} -nolisten tcp &
     for i in $(seq 1 40); do xset -display :1 q >/dev/null 2>&1 && break; sleep 0.5; done
     fluxbox >/dev/null 2>&1 &
-    # Show desktop icons and provide a visible file-manager desktop surface.
+    # Show desktop icons and restore the default Yoodule desktop wallpaper.
     pcmanfm --desktop >/dev/null 2>&1 &
+    sleep 1
+    pcmanfm --set-wallpaper=/app/static/wallpaper.png --wallpaper-mode=stretch >/dev/null 2>&1 || true
     x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
     # Chrome for browser-mcp (it attaches to the DevTools endpoint on :9222).
     #   NIMBUS_DESKTOP_BROWSER=1 (default) on demand: services/lazy-chrome.py owns :9222, starts Chrome on the
