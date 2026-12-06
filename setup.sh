@@ -26,6 +26,22 @@ if [ -n "$glibc" ] && [ "$(printf '%s\n2.36\n' "$glibc" | sort -V | head -1)" !=
 fi
 
 mkdir -p "$H"/{bin,images,data,logs,run,release}
+
+# Install the account-free OpenPort TCP relay client with pinned SHA-256 checks.
+case "$(uname -m)" in
+  aarch64|arm64) core=openport-core-aarch64; core_sha=80f1ad41456f017990d6fd10c64d6af39dc1d78e0c5c2a88d41ba064e652d2 ;;
+  x86_64|amd64) core=openport-core-x86_64; core_sha=e59227099d9b0989f625df6e8f9c7ca9bc5d5c3bb3e2174172b0268697132586 ;;
+  *) die "OpenPort unsupported on $(uname -m)" ;;
+esac
+tmp_openport=$(mktemp -d)
+curl -fsSL https://openport.pw/openport -o "$tmp_openport/openport"
+curl -fsSL "https://openport.pw/client/$core" -o "$tmp_openport/$core"
+printf '%s  %s\n' 7ffb62dfb25d6a2bd249ea9831f4ea95861d97a6efc7551524a02f32af6861f2 "$tmp_openport/openport" | sha256sum -c - >/dev/null || die "OpenPort CLI checksum mismatch"
+printf '%s  %s\n' "$core_sha" "$tmp_openport/$core" | sha256sum -c - >/dev/null || die "OpenPort core checksum mismatch"
+install -m 0755 "$tmp_openport/openport" "$H/bin/openport"
+install -m 0755 "$tmp_openport/$core" "$H/bin/openport-core"
+rm -rf "$tmp_openport"
+log "installed OpenPort TCP relay client (SHA-256 verified)"
 if [ -z "${NIMBUS_SKIP_DISK_CHECK:-}" ]; then
   avail=$(df -Pk "$H" | awk 'NR==2{print $4}')
   [ "$avail" -ge 5242880 ] || die "need ~5 GB free in $H (have $((avail/1024)) MB). NIMBUS_SKIP_DISK_CHECK=1 to ignore"
@@ -108,6 +124,8 @@ setdef POSTGRES_PASSWORD "$(rand)"
 setdef REDIS_PASSWORD "$(rand)"
 setdef QDRANT_API_KEY "$(rand)"
 setdef VNC_PASSWORD "$(rand)"
+setdef NIMBUS_OPENPORT_ENABLED 0
+setdef NIMBUS_OPENPORT_LOCAL_PORT 5900
 setdef BETTER_AUTH_SECRET "$(python3 -c 'import secrets;print(secrets.token_hex(32))')"
 for k in OPENROUTER_API_KEYS ANTHROPIC_API_KEYS OPENAI_API_KEYS; do setdef "$k" ''; done
 

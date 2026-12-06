@@ -88,6 +88,18 @@ Linux `arm64` or `amd64`; `curl python3 tar sha256sum setsid`; glibc >= 2.36 (De
 
 `./start.sh` also starts the Nimbus desktop (Xvfb + x11vnc + noVNC). The proxy on `:3000` publishes it at `/desktop/` (websocket at `/websockify`), so the same public URL serves the dashboard and the desktop; the dashboard VNC panel is pointed there automatically. The VNC password is `VNC_PASSWORD` in `.env`.
 
+### Persistent VNC TCP relay (optional)
+
+Set NIMBUS_OPENPORT_ENABLED=1 in $NIMBUS_BOX_HOME/.env and run ./start.sh
+to expose the existing password-protected VNC server through OpenPort. Setup
+installs the client and verifies its SHA-256 checksums. The relay account and
+assigned port are stored outside the repository at
+$NIMBUS_BOX_HOME/data/openport-home/.openport, so they survive container
+restarts on the persistent box volume. The service retries after disconnects;
+./stop.sh stops it and ./status.sh reports its forwarding address. This is
+opt-in because it exposes VNC to the public internet; use a strong VNC password.
+
+
 ## Setting keys and tokens (`env.sh`)
 
 Don't hand-edit `.env`. Put your keys in one quoted string; `env.sh` merges them into `.env` and restarts the stack:
