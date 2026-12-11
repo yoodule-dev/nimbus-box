@@ -39,7 +39,7 @@ exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.
       0) ;;
       always)
         rm -f /root/.nimbus-gateway/browser-mcp-profile/Singleton*
-        $CHROME --remote-debugging-port=9222 "$URL" >/dev/null 2>&1 &
+        $CHROME --remote-debugging-port=9223 "$URL" >/dev/null 2>&1 &
         ;;
       *)
         LAZY_PROFILE_DIR=/root/.nimbus-gateway/browser-mcp-profile LAZY_IDLE_SECONDS="${NIMBUS_BROWSER_IDLE_SECONDS:-300}" \
