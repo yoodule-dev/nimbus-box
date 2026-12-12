@@ -27,7 +27,7 @@ exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.
     pcmanfm --desktop >/dev/null 2>&1 &
     sleep 1
     pcmanfm --set-wallpaper=/app/static/wallpaper.png --wallpaper-mode=stretch >/dev/null 2>&1 || true
-    x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -quiet >/dev/null 2>&1 &
+    x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -input KMB -quiet >/dev/null 2>&1 &
     # Chrome for browser-mcp (it attaches to the DevTools endpoint on :9222).
     #   NIMBUS_DESKTOP_BROWSER=1 (default) on demand: services/lazy-chrome.py owns :9222, starts Chrome on the
     #                                      first connection and stops it after NIMBUS_BROWSER_IDLE_SECONDS (300) idle
