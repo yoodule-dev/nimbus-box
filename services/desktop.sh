@@ -27,7 +27,23 @@ exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.
     pcmanfm --desktop >/dev/null 2>&1 &
     sleep 1
     pcmanfm --set-wallpaper=/app/static/wallpaper.png --wallpaper-mode=stretch >/dev/null 2>&1 || true
-    x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -input KMB -quiet >/dev/null 2>&1 &
+    # Keep VNC self-healing: verify the RFB greeting, not merely an open TCP port.
+    # A wedged x11vnc previously held the port open while refusing handshakes and consuming CPU.
+    (
+      while true; do
+        x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -input KMB -quiet >/dev/null 2>&1 &
+        VNC_PID=$!
+        while kill -0 "$VNC_PID" 2>/dev/null; do
+          sleep 30
+          if ! python3 -c "import socket; s=socket.create_connection(('127.0.0.1',5900),4); s.settimeout(4); b=s.recv(12); s.close(); raise SystemExit(0 if b == bytes([82,70,66,32,48,48,51,46,48,48,56,10]) else 1)" >/dev/null 2>&1; then
+            kill "$VNC_PID" 2>/dev/null || true
+            wait "$VNC_PID" 2>/dev/null || true
+            break
+          fi
+        done
+        sleep 3
+      done
+    ) >/dev/null 2>&1 &
     # Chrome for browser-mcp (it attaches to the DevTools endpoint on :9222).
     #   NIMBUS_DESKTOP_BROWSER=1 (default) on demand: services/lazy-chrome.py owns :9222, starts Chrome on the
     #                                      first connection and stops it after NIMBUS_BROWSER_IDLE_SECONDS (300) idle
