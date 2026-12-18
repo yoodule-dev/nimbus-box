@@ -16,7 +16,7 @@ if [ ! -s "$H/data/gateway-auth/vnc_passwd" ]; then
   [ -s "$H/data/gateway-auth/vnc_passwd" ] || die "could not create vnc_passwd"
 fi
 exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.conf \
-  -b "$H/data/gateway-auth:/app/data/auth" -b "$H/data/gateway-home:/root/.nimbus-gateway" -b "$REPO_DIR/services:/opt/nimbus-services" -w /root \
+  -b "$H/data/gateway-auth:/app/data/auth" -b "$H/data/gateway-home:/root/.nimbus-gateway" -b "$H/logs:/var/log/nimbus-host-logs" -b "$REPO_DIR/services:/opt/nimbus-services" -w /root \
   /bin/bash -c '
     export DISPLAY=:1 HOME=/root
     rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
@@ -27,20 +27,26 @@ exec "$H/bin/proot" -0 -r "$R" -b /proc -b /dev -b /etc/resolv.conf:/etc/resolv.
     pcmanfm --desktop >/dev/null 2>&1 &
     sleep 1
     pcmanfm --set-wallpaper=/app/static/wallpaper.png --wallpaper-mode=stretch >/dev/null 2>&1 || true
-    # Keep VNC self-healing: verify the RFB greeting, not merely an open TCP port.
-    # A wedged x11vnc previously held the port open while refusing handshakes and consuming CPU.
+    # One owner manages x11vnc. The health check lives in its own file so the
+    # nested proot/bash quoting cannot corrupt the Python probe at startup.
     (
       while true; do
-        x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -input KMB -quiet >/dev/null 2>&1 &
+        x11vnc -display :1 -rfbauth /app/data/auth/vnc_passwd -rfbport 5900 -localhost -forever -shared -noxdamage -input KMB -quiet >>/var/log/nimbus-host-logs/x11vnc.log 2>&1 &
         VNC_PID=$!
+        echo "$(date -Is) started x11vnc pid=$VNC_PID" >>/var/log/nimbus-host-logs/vnc-watchdog.log
         while kill -0 "$VNC_PID" 2>/dev/null; do
-          sleep 30
-          if ! python3 -c "import socket; s=socket.create_connection(('127.0.0.1',5900),4); s.settimeout(4); b=s.recv(12); s.close(); raise SystemExit(0 if b == bytes([82,70,66,32,48,48,51,46,48,48,56,10]) else 1)" >/dev/null 2>&1; then
-            kill "$VNC_PID" 2>/dev/null || true
+          sleep 15
+          if ! python3 /opt/nimbus-services/vnc-healthcheck.py; then
+            echo "$(date -Is) unhealthy RFB handshake; restarting x11vnc pid=$VNC_PID" >>/var/log/nimbus-host-logs/vnc-watchdog.log
+            kill -TERM "$VNC_PID" 2>/dev/null || true
+            sleep 2
+            kill -KILL "$VNC_PID" 2>/dev/null || true
             wait "$VNC_PID" 2>/dev/null || true
             break
           fi
         done
+        wait "$VNC_PID" 2>/dev/null || true
+        echo "$(date -Is) x11vnc exited; retrying in 3s" >>/var/log/nimbus-host-logs/vnc-watchdog.log
         sleep 3
       done
     ) >/dev/null 2>&1 &
